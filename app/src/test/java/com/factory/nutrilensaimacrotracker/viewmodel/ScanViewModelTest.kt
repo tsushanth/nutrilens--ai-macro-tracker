@@ -1,5 +1,6 @@
 package com.factory.nutrilensaimacrotracker.viewmodel
 
+import android.graphics.Bitmap
 import app.cash.turbine.test
 import com.factory.nutrilensaimacrotracker.NutriLensApp
 import com.factory.nutrilensaimacrotracker.ai.AnalysisState
@@ -174,6 +175,32 @@ class ScanViewModelTest {
             assertEquals(62f, state.result.protein)
             assertEquals(0f, state.result.carbs)
             assertEquals(7f, state.result.fat)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    // --- analyzeFromBitmap Tests ---
+
+    @Test
+    fun `analyzeFromBitmap forwards hint context to image analysis`() = runTest {
+        val bitmap = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
+
+        viewModel.analyzeFromBitmap(bitmap, "cooked in butter, large bowl")
+
+        coVerify(exactly = 1) {
+            mockClaudeService.analyzeFoodFromImage(bitmap, "cooked in butter, large bowl")
+        }
+    }
+
+    @Test
+    fun `analyzeFromBitmap without hint uses empty context and succeeds`() = runTest {
+        val bitmap = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
+
+        viewModel.analyzeFromBitmap(bitmap)
+
+        coVerify(exactly = 1) { mockClaudeService.analyzeFoodFromImage(bitmap, "") }
+        viewModel.analysisState.test {
+            assertTrue(awaitItem() is AnalysisState.Success)
             cancelAndIgnoreRemainingEvents()
         }
     }
