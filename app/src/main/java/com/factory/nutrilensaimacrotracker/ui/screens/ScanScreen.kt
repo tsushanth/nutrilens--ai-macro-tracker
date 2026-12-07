@@ -57,6 +57,8 @@ import java.io.InputStream
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
+private const val MAX_IMAGE_HINT_LENGTH = 200
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalPermissionsApi::class)
 @Composable
 fun ScanScreen(
@@ -76,6 +78,7 @@ fun ScanScreen(
     var capturedImageUri by remember { mutableStateOf<Uri?>(null) }
     var capturedBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var textInput by remember { mutableStateOf("") }
+    var imageHint by remember { mutableStateOf("") }
     var selectedTab by remember { mutableIntStateOf(0) }
     var cameraError by remember { mutableStateOf<String?>(null) }
 
@@ -227,6 +230,7 @@ fun ScanScreen(
                                     onClick = {
                                         capturedBitmap = null
                                         capturedImageUri = null
+                                        imageHint = ""
                                         viewModel.resetState()
                                     },
                                     modifier = Modifier
@@ -310,12 +314,23 @@ fun ScanScreen(
                             }
 
                             if (capturedBitmap != null || capturedImageUri != null) {
+                                OutlinedTextField(
+                                    value = imageHint,
+                                    onValueChange = { imageHint = it.take(MAX_IMAGE_HINT_LENGTH) },
+                                    label = { Text("Add details (optional)") },
+                                    placeholder = { Text("e.g., cooked in butter, large bowl") },
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                                    keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() })
+                                )
                                 Button(
                                     onClick = {
                                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        focusManager.clearFocus()
                                         val bitmap = capturedBitmap
                                             ?: capturedImageUri?.let { loadBitmapFromUri(context, it) }
-                                        bitmap?.let { viewModel.analyzeFromBitmap(it) }
+                                        bitmap?.let { viewModel.analyzeFromBitmap(it, imageHint.trim()) }
                                     },
                                     modifier = Modifier
                                         .fillMaxWidth()
