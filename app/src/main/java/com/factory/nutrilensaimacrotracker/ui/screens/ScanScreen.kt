@@ -52,8 +52,10 @@ import com.factory.nutrilensaimacrotracker.viewmodel.ScanViewModel
 import com.google.accompanist.permissions.ExperimentalPermissionsApi
 import com.google.accompanist.permissions.isGranted
 import com.google.accompanist.permissions.rememberPermissionState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
-import java.io.InputStream
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
@@ -68,6 +70,7 @@ fun ScanScreen(
     val lifecycleOwner = LocalLifecycleOwner.current
     val haptic = LocalHapticFeedback.current
     val focusManager = LocalFocusManager.current
+    val coroutineScope = rememberCoroutineScope()
 
     val analysisState by viewModel.analysisState.collectAsState()
     val savedSuccess by viewModel.savedSuccess.collectAsState()
@@ -85,9 +88,16 @@ fun ScanScreen(
         contract = ActivityResultContracts.GetContent()
     ) { uri ->
         uri?.let {
+            capturedBitmap = null
             capturedImageUri = it
-            val bitmap = loadBitmapFromUri(context, it)
-            capturedBitmap = bitmap
+        }
+    }
+
+    // Decode gallery picks off the main thread; cancelled if the selection changes.
+    LaunchedEffect(capturedImageUri) {
+        val uri = capturedImageUri ?: return@LaunchedEffect
+        if (capturedBitmap == null) {
+            capturedBitmap = withContext(Dispatchers.IO) { loadBitmapFromUri(context, uri) }
         }
     }
 
@@ -313,9 +323,13 @@ fun ScanScreen(
                                 Button(
                                     onClick = {
                                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                        val bitmap = capturedBitmap
-                                            ?: capturedImageUri?.let { loadBitmapFromUri(context, it) }
-                                        bitmap?.let { viewModel.analyzeFromBitmap(it) }
+                                        coroutineScope.launch {
+                                            val bitmap = capturedBitmap
+                                                ?: capturedImageUri?.let { uri ->
+                                                    withContext(Dispatchers.IO) { loadBitmapFromUri(context, uri) }
+                                                }
+                                            bitmap?.let { viewModel.analyzeFromBitmap(it) }
+                                        }
                                     },
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -747,10 +761,32 @@ fun CameraPreview(
     }
 }
 
+/** Longest side we decode gallery photos to; the upload is scaled further to 1024 px. */
+private const val MAX_DECODE_DIMENSION = 2048
+
+/**
+ * Smallest power-of-two sample size so that the longest side of a [width] x [height]
+ * image, divided by it, fits within [maxDimension].
+ */
+internal fun calculateInSampleSize(width: Int, height: Int, maxDimension: Int): Int {
+    if (width <= 0 || height <= 0 || maxDimension <= 0) return 1
+    val longest = maxOf(width, height)
+    var sampleSize = 1
+    while (longest / sampleSize > maxDimension) {
+        sampleSize *= 2
+    }
+    return sampleSize
+}
+
+/** Decodes a downsampled bitmap from [uri]. Blocking I/O: call off the main thread. */
 private fun loadBitmapFromUri(context: Context, uri: Uri): Bitmap? {
     return try {
-        val inputStream: InputStream? = context.contentResolver.openInputStream(uri)
-        BitmapFactory.decodeStream(inputStream)
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+        val options = BitmapFactory.Options().apply {
+            inSampleSize = calculateInSampleSize(bounds.outWidth, bounds.outHeight, MAX_DECODE_DIMENSION)
+        }
+        context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
     } catch (e: Exception) {
         Log.e("ScanScreen", "Failed to load bitmap from URI: $uri", e)
         null
