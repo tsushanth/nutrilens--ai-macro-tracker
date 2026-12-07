@@ -45,6 +45,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import com.factory.nutrilensaimacrotracker.ai.AnalysisState
+import com.factory.nutrilensaimacrotracker.ai.ConfidenceLevel
 import com.factory.nutrilensaimacrotracker.ui.theme.CalorieColor
 import com.factory.nutrilensaimacrotracker.ui.theme.CarbsColor
 import com.factory.nutrilensaimacrotracker.ui.theme.FatColorDark
@@ -475,6 +476,13 @@ fun ScanScreen(
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
+                            val confidenceLevel = ConfidenceLevel.from(result.confidence)
+                            val lowConfidence = confidenceLevel == ConfidenceLevel.LOW
+                            Text(
+                                text = "${confidenceLevel.label} estimate confidence",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
 
                             Row(
                                 modifier = Modifier
@@ -517,11 +525,27 @@ fun ScanScreen(
                                 }
                             }
 
+                            if (lowConfidence) {
+                                Card(
+                                    colors = CardDefaults.cardColors(
+                                        containerColor = MaterialTheme.colorScheme.tertiaryContainer
+                                    )
+                                ) {
+                                    Text(
+                                        text = "This is a rough estimate. Consider reviewing the portions with Edit & Save.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        modifier = Modifier.padding(10.dp),
+                                        color = MaterialTheme.colorScheme.onTertiaryContainer
+                                    )
+                                }
+                            }
+
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                OutlinedButton(
+                                ScanActionButton(
+                                    filled = lowConfidence,
                                     onClick = {
                                         onNavigateToAddFood(
                                             result.foodName,
@@ -538,7 +562,8 @@ fun ScanScreen(
                                     Spacer(modifier = Modifier.width(4.dp))
                                     Text("Edit & Save")
                                 }
-                                Button(
+                                ScanActionButton(
+                                    filled = !lowConfidence,
                                     onClick = {
                                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                         viewModel.saveFoodEntry(result)
@@ -642,6 +667,20 @@ fun ScanScreen(
 
             Spacer(modifier = Modifier.height(80.dp))
         }
+    }
+}
+
+@Composable
+private fun ScanActionButton(
+    filled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable RowScope.() -> Unit
+) {
+    if (filled) {
+        Button(onClick = onClick, modifier = modifier, content = content)
+    } else {
+        OutlinedButton(onClick = onClick, modifier = modifier, content = content)
     }
 }
 
