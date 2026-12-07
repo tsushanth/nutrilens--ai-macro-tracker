@@ -11,6 +11,7 @@ import androidx.camera.core.*
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -428,7 +429,8 @@ fun ScanScreen(
             // Analysis results
             when (val state = analysisState) {
                 is AnalysisState.Success -> {
-                    val result = state.result
+                    var multiplier by remember(state.result) { mutableFloatStateOf(1f) }
+                    val result = state.result.scaled(multiplier)
                     Card(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -473,6 +475,22 @@ fun ScanScreen(
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
+
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f).forEach { factor ->
+                                    val label = if (factor % 1f == 0f) factor.toInt().toString() else factor.toString()
+                                    FilterChip(
+                                        selected = multiplier == factor,
+                                        onClick = { multiplier = factor },
+                                        label = { Text("${label}x") }
+                                    )
+                                }
+                            }
 
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
