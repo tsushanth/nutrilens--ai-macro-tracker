@@ -1,5 +1,6 @@
 package com.factory.nutrilensaimacrotracker.ui.screens
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
@@ -24,6 +25,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.factory.nutrilensaimacrotracker.NutriLensApp
 import com.factory.nutrilensaimacrotracker.data.model.FoodEntry
 import com.factory.nutrilensaimacrotracker.data.repository.FoodRepository
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -53,6 +55,11 @@ fun AddFoodScreen(
     var fat by remember { mutableStateOf(prefillFat) }
     var servingSize by remember { mutableStateOf(prefillServing.ifBlank { "1 serving" }) }
     var notes by remember { mutableStateOf("") }
+
+    val showRecent = prefillName.isBlank()
+    val recentFoods by remember(showRecent) {
+        if (showRecent) foodRepository.getRecentFoods() else flowOf(emptyList())
+    }.collectAsState(initial = emptyList())
 
     var nameError by remember { mutableStateOf(false) }
     var caloriesError by remember { mutableStateOf(false) }
@@ -90,6 +97,34 @@ fun AddFoodScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            if (recentFoods.isNotEmpty()) {
+                Text(
+                    text = "Recent",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    recentFoods.forEach { recent ->
+                        SuggestionChip(
+                            onClick = {
+                                foodName = recent.name
+                                servingSize = recent.servingSize
+                                calories = recent.calories.toFieldText()
+                                protein = recent.protein.toFieldText()
+                                carbs = recent.carbs.toFieldText()
+                                fat = recent.fat.toFieldText()
+                                nameError = false
+                                caloriesError = false
+                            },
+                            label = { Text(recent.name) }
+                        )
+                    }
+                }
+            }
+
             OutlinedTextField(
                 value = foodName,
                 onValueChange = {
@@ -239,3 +274,6 @@ fun AddFoodScreen(
         }
     }
 }
+
+private fun Float.toFieldText(): String =
+    if (this % 1f == 0f) toInt().toString() else toString()

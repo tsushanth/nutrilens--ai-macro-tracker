@@ -329,6 +329,38 @@ class FoodEntryDaoTest {
         }
     }
 
+    // --- getRecentFoods Tests ---
+
+    @Test
+    fun getRecentFoodsReturnsDistinctNamesWithLatestMacros() = runTest {
+        dao.insert(buildFoodEntry(name = "Oats", calories = 300f, timestampMs = 1000L))
+        dao.insert(buildFoodEntry(name = "Eggs", calories = 150f, timestampMs = 2000L))
+        dao.insert(buildFoodEntry(name = "Oats", calories = 350f, timestampMs = 3000L))
+
+        dao.getRecentFoods(10).test {
+            val result = awaitItem()
+            assertEquals(listOf("Oats", "Eggs"), result.map { it.name })
+            assertEquals(350f, result[0].calories)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun getRecentFoodsRespectsLimitAndIsEmptyWithoutEntries() = runTest {
+        dao.getRecentFoods(10).test {
+            assertTrue(awaitItem().isEmpty())
+            cancelAndIgnoreRemainingEvents()
+        }
+        (1..12).forEach { dao.insert(buildFoodEntry(name = "Food$it", timestampMs = it * 1000L)) }
+
+        dao.getRecentFoods(10).test {
+            val result = awaitItem()
+            assertEquals(10, result.size)
+            assertEquals("Food12", result[0].name)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
     // --- REPLACE conflict strategy Tests ---
 
     @Test

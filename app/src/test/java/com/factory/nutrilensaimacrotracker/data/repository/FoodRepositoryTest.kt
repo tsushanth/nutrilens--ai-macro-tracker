@@ -169,6 +169,21 @@ class FoodRepositoryTest {
         }
     }
 
+    // --- getRecentFoods ---
+
+    @Test
+    fun `getRecentFoods delegates to dao with default limit of 10`() = runTest {
+        val recent = listOf(buildFoodEntry(name = "Oats"), buildFoodEntry(name = "Eggs"))
+        every { foodEntryDao.getRecentFoods(10) } returns flowOf(recent)
+
+        repository.getRecentFoods().test {
+            assertEquals(recent, awaitItem())
+            awaitComplete()
+        }
+
+        verify { foodEntryDao.getRecentFoods(10) }
+    }
+
     // --- addFoodEntry ---
 
     @Test
