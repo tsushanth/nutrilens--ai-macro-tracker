@@ -33,6 +33,19 @@ interface FoodEntryDao {
 
     @Query("SELECT DISTINCT dateLogged FROM food_entries ORDER BY dateLogged DESC")
     fun getAllLoggedDates(): Flow<List<String>>
+
+    // Latest entry per distinct food name (SQLite picks the bare `id` from the MAX row).
+    @Query("""
+        SELECT * FROM food_entries
+        WHERE id IN (
+            SELECT id FROM (
+                SELECT id, MAX(timestampMs) FROM food_entries GROUP BY name
+            )
+        )
+        ORDER BY timestampMs DESC
+        LIMIT :limit
+    """)
+    fun getRecentFoods(limit: Int): Flow<List<FoodEntry>>
 }
 
 data class DailyTotals(

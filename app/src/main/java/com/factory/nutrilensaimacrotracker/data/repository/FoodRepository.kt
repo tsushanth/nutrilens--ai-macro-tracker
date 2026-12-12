@@ -35,6 +35,10 @@ class FoodRepository(private val foodEntryDao: FoodEntryDao) {
         return foodEntryDao.getAllLoggedDates()
     }
 
+    fun getRecentFoods(limit: Int = 10): Flow<List<FoodEntry>> {
+        return foodEntryDao.getRecentFoods(limit)
+    }
+
     suspend fun addFoodEntry(foodEntry: FoodEntry): Long {
         return foodEntryDao.insert(foodEntry)
     }
