@@ -11,7 +11,22 @@ data class FoodAnalysisResult(
     val sugar: Float = 0f,
     val notes: String = "",
     val confidence: Float = 0.9f
-)
+) {
+    /** Returns a copy with calories and macros multiplied by [factor]; serving text gets " (xN)" appended. */
+    fun scaled(factor: Float): FoodAnalysisResult {
+        if (factor == 1f) return this
+        val label = if (factor % 1f == 0f) factor.toInt().toString() else factor.toString()
+        return copy(
+            servingSize = "$servingSize (x$label)",
+            calories = calories * factor,
+            protein = protein * factor,
+            carbs = carbs * factor,
+            fat = fat * factor,
+            fiber = fiber * factor,
+            sugar = sugar * factor
+        )
+    }
+}
 
 sealed class AnalysisState {
     data object Idle : AnalysisState()

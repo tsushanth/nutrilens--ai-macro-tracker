@@ -11,6 +11,7 @@ import androidx.camera.core.*
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -44,6 +45,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import com.factory.nutrilensaimacrotracker.ai.AnalysisState
+import com.factory.nutrilensaimacrotracker.ai.ConfidenceLevel
 import com.factory.nutrilensaimacrotracker.ui.theme.CalorieColor
 import com.factory.nutrilensaimacrotracker.ui.theme.CarbsColor
 import com.factory.nutrilensaimacrotracker.ui.theme.FatColorDark
@@ -58,6 +60,8 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
+
+private const val MAX_IMAGE_HINT_LENGTH = 200
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalPermissionsApi::class)
 @Composable
@@ -79,6 +83,7 @@ fun ScanScreen(
     var capturedImageUri by remember { mutableStateOf<Uri?>(null) }
     var capturedBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var textInput by remember { mutableStateOf("") }
+    var imageHint by remember { mutableStateOf("") }
     var selectedTab by remember { mutableIntStateOf(0) }
     var cameraError by remember { mutableStateOf<String?>(null) }
 
@@ -237,6 +242,7 @@ fun ScanScreen(
                                     onClick = {
                                         capturedBitmap = null
                                         capturedImageUri = null
+                                        imageHint = ""
                                         viewModel.resetState()
                                     },
                                     modifier = Modifier
@@ -320,15 +326,26 @@ fun ScanScreen(
                             }
 
                             if (capturedBitmap != null || capturedImageUri != null) {
+                                OutlinedTextField(
+                                    value = imageHint,
+                                    onValueChange = { imageHint = it.take(MAX_IMAGE_HINT_LENGTH) },
+                                    label = { Text("Add details (optional)") },
+                                    placeholder = { Text("e.g., cooked in butter, large bowl") },
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                                    keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() })
+                                )
                                 Button(
                                     onClick = {
                                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        focusManager.clearFocus()
                                         coroutineScope.launch {
                                             val bitmap = capturedBitmap
                                                 ?: capturedImageUri?.let { uri ->
                                                     withContext(Dispatchers.IO) { loadBitmapFromUri(context, uri) }
                                                 }
-                                            bitmap?.let { viewModel.analyzeFromBitmap(it) }
+                                            bitmap?.let { viewModel.analyzeFromBitmap(it, imageHint.trim()) }
                                         }
                                     },
                                     modifier = Modifier
@@ -442,7 +459,8 @@ fun ScanScreen(
             // Analysis results
             when (val state = analysisState) {
                 is AnalysisState.Success -> {
-                    val result = state.result
+                    var multiplier by remember(state.result) { mutableFloatStateOf(1f) }
+                    val result = state.result.scaled(multiplier)
                     Card(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -487,6 +505,29 @@ fun ScanScreen(
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
+                            val confidenceLevel = ConfidenceLevel.from(result.confidence)
+                            val lowConfidence = confidenceLevel == ConfidenceLevel.LOW
+                            Text(
+                                text = "${confidenceLevel.label} estimate confidence",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f).forEach { factor ->
+                                    val label = if (factor % 1f == 0f) factor.toInt().toString() else factor.toString()
+                                    FilterChip(
+                                        selected = multiplier == factor,
+                                        onClick = { multiplier = factor },
+                                        label = { Text("${label}x") }
+                                    )
+                                }
+                            }
 
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -513,11 +554,27 @@ fun ScanScreen(
                                 }
                             }
 
+                            if (lowConfidence) {
+                                Card(
+                                    colors = CardDefaults.cardColors(
+                                        containerColor = MaterialTheme.colorScheme.tertiaryContainer
+                                    )
+                                ) {
+                                    Text(
+                                        text = "This is a rough estimate. Consider reviewing the portions with Edit & Save.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        modifier = Modifier.padding(10.dp),
+                                        color = MaterialTheme.colorScheme.onTertiaryContainer
+                                    )
+                                }
+                            }
+
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                OutlinedButton(
+                                ScanActionButton(
+                                    filled = lowConfidence,
                                     onClick = {
                                         onNavigateToAddFood(
                                             result.foodName,
@@ -534,7 +591,8 @@ fun ScanScreen(
                                     Spacer(modifier = Modifier.width(4.dp))
                                     Text("Edit & Save")
                                 }
-                                Button(
+                                ScanActionButton(
+                                    filled = !lowConfidence,
                                     onClick = {
                                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                         viewModel.saveFoodEntry(result)
@@ -638,6 +696,20 @@ fun ScanScreen(
 
             Spacer(modifier = Modifier.height(80.dp))
         }
+    }
+}
+
+@Composable
+private fun ScanActionButton(
+    filled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable RowScope.() -> Unit
+) {
+    if (filled) {
+        Button(onClick = onClick, modifier = modifier, content = content)
+    } else {
+        OutlinedButton(onClick = onClick, modifier = modifier, content = content)
     }
 }
 
