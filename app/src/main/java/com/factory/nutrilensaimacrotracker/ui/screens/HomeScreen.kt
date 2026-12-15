@@ -39,6 +39,7 @@ fun HomeScreen(
     onNavigateToScan: () -> Unit,
     onNavigateToAddFood: () -> Unit,
     onNavigateToPaywall: () -> Unit,
+    onEditFood: (Long) -> Unit = {},
     viewModel: HomeViewModel = viewModel()
 ) {
     val todayEntries by viewModel.todayEntries.collectAsStateWithLifecycle()
@@ -301,7 +302,8 @@ fun HomeScreen(
                 items(todayEntries, key = { it.id }) { entry ->
                     FoodEntryCard(
                         entry = entry,
-                        onDelete = { viewModel.deleteFoodEntry(entry) }
+                        onDelete = { viewModel.deleteFoodEntry(entry) },
+                        onClick = { onEditFood(entry.id) }
                     )
                 }
             }

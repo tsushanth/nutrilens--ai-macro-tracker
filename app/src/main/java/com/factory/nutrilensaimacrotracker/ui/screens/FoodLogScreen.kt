@@ -33,6 +33,7 @@ import java.util.Locale
 fun FoodLogScreen(
     isPremium: Boolean,
     onNavigateToPaywall: () -> Unit,
+    onEditFood: (Long) -> Unit = {},
     viewModel: FoodLogViewModel = viewModel()
 ) {
     val selectedDate by viewModel.selectedDate.collectAsStateWithLifecycle()
@@ -265,6 +266,7 @@ fun FoodLogScreen(
                     FoodEntryCard(
                         entry = entry,
                         onDelete = { viewModel.deleteFoodEntry(entry) },
+                        onClick = { onEditFood(entry.id) },
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
                     )
                 }

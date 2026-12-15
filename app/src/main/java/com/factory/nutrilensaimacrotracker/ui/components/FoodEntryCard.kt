@@ -1,6 +1,7 @@
 package com.factory.nutrilensaimacrotracker.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -27,7 +28,8 @@ import com.factory.nutrilensaimacrotracker.ui.theme.ProteinColor
 fun FoodEntryCard(
     entry: FoodEntry,
     onDelete: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null
 ) {
     var showDeleteDialog by remember { mutableStateOf(false) }
     val haptic = LocalHapticFeedback.current
@@ -56,6 +58,7 @@ fun FoodEntryCard(
     Card(
         modifier = modifier
             .fillMaxWidth()
+            .then(if (onClick != null) Modifier.clickable(onClickLabel = "Edit", onClick = onClick) else Modifier)
             .semantics {
                 contentDescription = "${entry.name}, ${entry.servingSize}, ${entry.calories.toInt()} kcal"
             },

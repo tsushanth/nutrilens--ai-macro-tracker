@@ -144,6 +144,9 @@ fun NutriLensAppContent() {
                     },
                     onNavigateToPaywall = {
                         navController.navigate(Screen.Paywall.route)
+                    },
+                    onEditFood = { id ->
+                        navController.navigate("${Screen.AddFood.route}?entryId=$id")
                     }
                 )
             }
@@ -175,13 +178,15 @@ fun NutriLensAppContent() {
             composable(Screen.FoodLog.route) {
                 FoodLogScreen(
                     isPremium = isPremium,
-                    onNavigateToPaywall = { navController.navigate(Screen.Paywall.route) }
+                    onNavigateToPaywall = { navController.navigate(Screen.Paywall.route) },
+                    onEditFood = { id -> navController.navigate("${Screen.AddFood.route}?entryId=$id") }
                 )
             }
 
             composable(
-                route = "${Screen.AddFood.route}?name={name}&cal={cal}&prot={prot}&carbs={carbs}&fat={fat}&serving={serving}",
+                route = "${Screen.AddFood.route}?name={name}&cal={cal}&prot={prot}&carbs={carbs}&fat={fat}&serving={serving}&entryId={entryId}",
                 arguments = listOf(
+                    navArgument("entryId") { type = NavType.LongType; defaultValue = 0L },
                     navArgument("name") { type = NavType.StringType; defaultValue = "" },
                     navArgument("cal") { type = NavType.StringType; defaultValue = "" },
                     navArgument("prot") { type = NavType.StringType; defaultValue = "" },
@@ -203,7 +208,8 @@ fun NutriLensAppContent() {
                     prefillProtein = prot,
                     prefillCarbs = carbs,
                     prefillFat = fat,
-                    prefillServing = serving
+                    prefillServing = serving,
+                    entryId = backStackEntry.arguments?.getLong("entryId") ?: 0L
                 )
             }
 
