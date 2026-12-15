@@ -52,6 +52,7 @@ class HomeViewModelTest {
             DailyTotals(0f, 0f, 0f, 0f)
         )
         every { mockDailyGoalDao.getGoal() } returns flowOf(DailyGoal())
+        every { mockFoodEntryDao.getAllLoggedDates() } returns flowOf(emptyList())
 
         viewModel = HomeViewModel(mockApp)
     }
@@ -141,6 +142,23 @@ class HomeViewModelTest {
             val result = awaitItem()
             assertEquals(1600f, result.targetCalories)
             assertEquals(120f, result.targetProtein)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `streak counts consecutive logged dates from repository`() = runTest {
+        val now = LocalDate.now()
+        val dates = listOf(now, now.minusDays(1), now.minusDays(3))
+            .map { it.format(DateTimeFormatter.ISO_LOCAL_DATE) }
+        every { mockFoodEntryDao.getAllLoggedDates() } returns flowOf(dates)
+
+        val vm = HomeViewModel(mockApp)
+
+        vm.streak.test {
+            var value = awaitItem()
+            if (value == 0) value = awaitItem()
+            assertEquals(2, value)
             cancelAndIgnoreRemainingEvents()
         }
     }

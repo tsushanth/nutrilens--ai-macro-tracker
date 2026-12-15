@@ -44,6 +44,7 @@ fun HomeScreen(
     val todayEntries by viewModel.todayEntries.collectAsStateWithLifecycle()
     val totals by viewModel.todayTotals.collectAsStateWithLifecycle()
     val goal by viewModel.dailyGoal.collectAsStateWithLifecycle()
+    val streak by viewModel.streak.collectAsStateWithLifecycle()
     val haptic = LocalHapticFeedback.current
 
     val today = LocalDate.now()
@@ -142,6 +143,27 @@ fun HomeScreen(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            if (streak >= 1) {
+                item {
+                    val label = if (streak == 1) "1-day logging streak" else "$streak-day logging streak"
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        modifier = Modifier.semantics(mergeDescendants = true) {
+                            contentDescription = "Logging streak: $streak consecutive " +
+                                if (streak == 1) "day" else "days"
+                        }
+                    ) {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                        )
+                    }
+                }
+            }
+
             item {
                 CalorieSummaryCard(
                     currentCalories = totals.calories,
