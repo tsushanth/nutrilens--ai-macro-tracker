@@ -12,6 +12,7 @@ import com.factory.nutrilensaimacrotracker.utils.MainDispatcherRule
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
@@ -23,7 +24,11 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.time.Clock
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
+import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -145,6 +150,55 @@ class HomeViewModelTest {
         }
     }
 
+    // --- Date rollover Tests ---
+
+    @Test
+    fun `todayEntries switches to new day entries after refreshDate`() = runTest {
+        val clock = MutableClock(LocalDate.of(2026, 12, 15))
+        val day1 = listOf(buildFoodEntry(name = "Apple", date = "2026-12-15"))
+        val day2 = listOf(buildFoodEntry(name = "Bagel", date = "2026-12-16"))
+        every { mockFoodEntryDao.getFoodEntriesForDate("2026-12-15") } returns flowOf(day1)
+        every { mockFoodEntryDao.getFoodEntriesForDate("2026-12-16") } returns flowOf(day2)
+
+        val vm = HomeViewModel(mockApp, clock)
+
+        vm.todayEntries.test {
+            var item = awaitItem()
+            while (item != day1) item = awaitItem()
+
+            clock.date = LocalDate.of(2026, 12, 16)
+            vm.refreshDate()
+
+            while (item != day2) item = awaitItem()
+            assertTrue(item.all { it.dateLogged == "2026-12-16" })
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `todayTotals resets to zero for a new day with no entries`() = runTest {
+        val clock = MutableClock(LocalDate.of(2026, 12, 15))
+        val day1Totals = DailyTotals(calories = 1800f, protein = 140f, carbs = 220f, fat = 58f)
+        val zero = DailyTotals(0f, 0f, 0f, 0f)
+        every { mockFoodEntryDao.getDailyTotalsForDate("2026-12-15") } returns flowOf(day1Totals)
+        every { mockFoodEntryDao.getDailyTotalsForDate("2026-12-16") } returns flowOf(zero)
+
+        val vm = HomeViewModel(mockApp, clock)
+
+        vm.todayTotals.test {
+            var item = awaitItem()
+            while (item != day1Totals) item = awaitItem()
+
+            clock.date = LocalDate.of(2026, 12, 16)
+            vm.refreshDate()
+
+            while (item != zero) item = awaitItem()
+            assertEquals(0f, item.calories)
+            cancelAndIgnoreRemainingEvents()
+        }
+        verify { mockFoodEntryDao.getDailyTotalsForDate("2026-12-16") }
+    }
+
     // --- deleteFoodEntry Tests ---
 
     @Test
@@ -171,14 +225,21 @@ class HomeViewModelTest {
         calories: Float = 200f,
         protein: Float = 20f,
         carbs: Float = 25f,
-        fat: Float = 8f
+        fat: Float = 8f,
+        date: String = today
     ) = FoodEntry(
         name = name,
         calories = calories,
         protein = protein,
         carbs = carbs,
         fat = fat,
-        dateLogged = today,
+        dateLogged = date,
         timestampMs = System.currentTimeMillis()
     )
+
+    private class MutableClock(var date: LocalDate) : Clock() {
+        override fun getZone(): ZoneId = ZoneOffset.UTC
+        override fun withZone(zone: ZoneId?): Clock = this
+        override fun instant(): Instant = date.atStartOfDay(ZoneOffset.UTC).plusHours(12).toInstant()
+    }
 }
