@@ -11,9 +11,30 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+
+internal fun calorieSummaryDescription(currentCalories: Float, targetCalories: Float): String {
+    val eaten = currentCalories.toInt()
+    val goal = targetCalories.toInt()
+    val status = if (currentCalories > targetCalories) {
+        "${(currentCalories - targetCalories).toInt()} over"
+    } else {
+        "${(targetCalories - currentCalories).toInt()} left"
+    }
+    return "Today's calories: $eaten of $goal calories eaten, $status"
+}
+
+internal fun calorieOperatorSymbol(currentCalories: Float, targetCalories: Float): String =
+    if (currentCalories > targetCalories) "+" else "-"
+
+internal fun macroProgressDescription(label: String, current: Float, target: Float): String =
+    "$label ${current.toInt()} of ${target.toInt()} grams"
 
 @Composable
 fun MacroProgressBar(
@@ -30,7 +51,15 @@ fun MacroProgressBar(
         label = "macro_progress_$label"
     )
 
-    Column(modifier = modifier) {
+    Column(
+        modifier = modifier.clearAndSetSemantics {
+            contentDescription = macroProgressDescription(label, current, target)
+            progressBarRangeInfo = ProgressBarRangeInfo(
+                current = current.coerceIn(0f, target.coerceAtLeast(0f)),
+                range = 0f..target.coerceAtLeast(0f)
+            )
+        }
+    ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -92,7 +121,10 @@ fun CalorieSummaryCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(20.dp),
+                .padding(20.dp)
+                .clearAndSetSemantics {
+                    contentDescription = calorieSummaryDescription(currentCalories, targetCalories)
+                },
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
@@ -138,7 +170,7 @@ fun CalorieSummaryCard(
                     )
                 }
                 Text(
-                    text = "-",
+                    text = calorieOperatorSymbol(currentCalories, targetCalories),
                     fontSize = 24.sp,
                     color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.4f)
                 )
