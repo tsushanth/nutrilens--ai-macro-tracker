@@ -39,8 +39,10 @@ fun AddFoodScreen(
     prefillProtein: String = "",
     prefillCarbs: String = "",
     prefillFat: String = "",
-    prefillServing: String = ""
+    prefillServing: String = "",
+    entryId: Long = 0L
 ) {
+    val isEditing = entryId > 0
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
@@ -55,8 +57,24 @@ fun AddFoodScreen(
     var fat by remember { mutableStateOf(prefillFat) }
     var servingSize by remember { mutableStateOf(prefillServing.ifBlank { "1 serving" }) }
     var notes by remember { mutableStateOf("") }
+    var original by remember { mutableStateOf<FoodEntry?>(null) }
 
-    val showRecent = prefillName.isBlank()
+    LaunchedEffect(entryId) {
+        if (isEditing && original == null) {
+            foodRepository.getFoodEntryById(entryId)?.let { e ->
+                original = e
+                foodName = e.name
+                servingSize = e.servingSize
+                calories = e.calories.toFieldText()
+                protein = e.protein.toFieldText()
+                carbs = e.carbs.toFieldText()
+                fat = e.fat.toFieldText()
+                notes = e.notes.orEmpty()
+            }
+        }
+    }
+
+    val showRecent = prefillName.isBlank() && !isEditing
     val recentFoods by remember(showRecent) {
         if (showRecent) foodRepository.getRecentFoods() else flowOf(emptyList())
     }.collectAsState(initial = emptyList())
@@ -80,7 +98,7 @@ fun AddFoodScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Add Food") },
+                title = { Text(if (isEditing) "Edit Food" else "Add Food") },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -250,26 +268,32 @@ fun AddFoodScreen(
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         focusManager.clearFocus()
                         scope.launch {
-                            val entry = FoodEntry(
+                            // When editing, copy the original so id, dateLogged, timestampMs
+                            // and imageUri are kept and the REPLACE insert updates in place.
+                            val base = original ?: FoodEntry(
+                                name = "", calories = 0f, protein = 0f, carbs = 0f, fat = 0f,
+                                dateLogged = LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE),
+                                timestampMs = System.currentTimeMillis()
+                            )
+                            val entry = base.copy(
                                 name = foodName.trim(),
                                 calories = calories.toFloatOrNull() ?: 0f,
                                 protein = protein.toFloatOrNull() ?: 0f,
                                 carbs = carbs.toFloatOrNull() ?: 0f,
                                 fat = fat.toFloatOrNull() ?: 0f,
                                 servingSize = servingSize.trim(),
-                                notes = notes.trim().ifBlank { null },
-                                dateLogged = LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE),
-                                timestampMs = System.currentTimeMillis()
+                                notes = notes.trim().ifBlank { null }
                             )
                             foodRepository.addFoodEntry(entry)
                             onNavigateBack()
                         }
                     }
                 },
+                enabled = !isEditing || original != null,
                 modifier = Modifier.fillMaxWidth(),
                 contentPadding = PaddingValues(16.dp)
             ) {
-                Text("Save to Log")
+                Text(if (isEditing) "Save Changes" else "Save to Log")
             }
         }
     }

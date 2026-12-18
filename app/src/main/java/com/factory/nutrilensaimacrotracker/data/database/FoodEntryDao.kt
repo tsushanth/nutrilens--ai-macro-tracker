@@ -15,6 +15,9 @@ interface FoodEntryDao {
     @Query("DELETE FROM food_entries WHERE id = :id")
     suspend fun deleteById(id: Long)
 
+    @Query("SELECT * FROM food_entries WHERE id = :id")
+    suspend fun getById(id: Long): FoodEntry?
+
     @Query("SELECT * FROM food_entries WHERE dateLogged = :date ORDER BY timestampMs DESC")
     fun getFoodEntriesForDate(date: String): Flow<List<FoodEntry>>
 

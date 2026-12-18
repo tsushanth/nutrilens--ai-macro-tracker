@@ -390,6 +390,33 @@ class FoodEntryDaoTest {
         }
     }
 
+    @Test
+    fun editViaGetByIdAndReplaceUpdatesInPlaceKeepingDate() = runTest {
+        dao.insert(buildFoodEntry(name = "Other", date = "2024-03-10", calories = 100f, timestampMs = 1000L))
+        val id = dao.insert(buildFoodEntry(name = "Rice", date = "2024-03-10", calories = 200f, timestampMs = 2000L))
+
+        val original = dao.getById(id)!!
+        dao.insert(original.copy(name = "Brown Rice", calories = 250f))
+
+        val edited = dao.getById(id)!!
+        assertEquals("Brown Rice", edited.name)
+        assertEquals("2024-03-10", edited.dateLogged)
+        assertEquals(2000L, edited.timestampMs)
+        dao.getAllFoodEntries().test {
+            assertEquals(2, awaitItem().size)
+            cancelAndIgnoreRemainingEvents()
+        }
+        dao.getDailyTotalsForDate("2024-03-10").test {
+            assertEquals(350f, awaitItem().calories)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun getByIdReturnsNullForMissingId() = runTest {
+        assertEquals(null, dao.getById(12345L))
+    }
+
     // --- All macro fields persisted correctly ---
 
     @Test

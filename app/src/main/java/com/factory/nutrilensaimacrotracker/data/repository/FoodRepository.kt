@@ -39,6 +39,10 @@ class FoodRepository(private val foodEntryDao: FoodEntryDao) {
         return foodEntryDao.getRecentFoods(limit)
     }
 
+    suspend fun getFoodEntryById(id: Long): FoodEntry? {
+        return foodEntryDao.getById(id)
+    }
+
     suspend fun addFoodEntry(foodEntry: FoodEntry): Long {
         return foodEntryDao.insert(foodEntry)
     }
