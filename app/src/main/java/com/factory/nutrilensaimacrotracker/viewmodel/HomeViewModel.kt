@@ -7,6 +7,7 @@ import com.factory.nutrilensaimacrotracker.NutriLensApp
 import com.factory.nutrilensaimacrotracker.data.database.DailyTotals
 import com.factory.nutrilensaimacrotracker.data.model.DailyGoal
 import com.factory.nutrilensaimacrotracker.data.model.FoodEntry
+import com.factory.nutrilensaimacrotracker.data.model.computeStreak
 import com.factory.nutrilensaimacrotracker.data.repository.FoodRepository
 import com.factory.nutrilensaimacrotracker.data.repository.GoalRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -42,6 +43,13 @@ class HomeViewModel(
     val dailyGoal: StateFlow<DailyGoal> = goalRepository
         .getGoal()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), DailyGoal())
+
+    val streak: StateFlow<Int> = combine(foodRepository.getAllLoggedDates(), currentDate) { dates, date ->
+        computeStreak(
+            dates.mapNotNull { runCatching { LocalDate.parse(it) }.getOrNull() },
+            LocalDate.parse(date)
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
 
     /** Re-reads the date so Home follows the new day after midnight. No-op if unchanged. */
     fun refreshDate() {
